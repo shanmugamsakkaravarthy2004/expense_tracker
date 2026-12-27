@@ -44,6 +44,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   late String _paymentMethod;
   late DateTime _date;
   bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -70,6 +71,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final currency = ref.watch(settingsControllerProvider).currency;
     final categories = _type == TransactionType.expense
         ? expenseCategories
         : incomeCategories;
@@ -136,9 +138,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Amount',
-                  prefixText: '₹ ',
+                  prefixText: '$currency ',
                   prefixIcon: Icon(Icons.currency_rupee_rounded),
                 ),
                 validator: (value) {
@@ -202,6 +204,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 onTap: _pickDate,
               ),
               const SizedBox(height: 22),
+              if (_saveError != null) ...[
+                Text(
+                  _saveError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                const SizedBox(height: 10),
+              ],
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
@@ -231,20 +240,34 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
-    await ref
-        .read(financeControllerProvider)
-        .saveTransaction(
-          FinancialTransaction(
-            id: widget.transaction?.id,
-            amount: double.parse(_amount.text),
-            category: _category,
-            description: _description.text.trim(),
-            date: _date,
-            paymentMethod: _paymentMethod,
-            type: _type,
-          ),
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await ref
+          .read(financeControllerProvider)
+          .saveTransaction(
+            FinancialTransaction(
+              id: widget.transaction?.id,
+              amount: double.parse(_amount.text),
+              category: _category,
+              description: _description.text.trim(),
+              date: _date,
+              paymentMethod: _paymentMethod,
+              type: _type,
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _saveError =
+              'Could not save to Supabase. Check sign-in and database setup, then retry.',
         );
-    if (mounted) Navigator.pop(context);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }

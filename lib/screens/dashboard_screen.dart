@@ -17,6 +17,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final finance = ref.watch(financeControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
+    final account = ref.watch(accountControllerProvider);
     final summary = finance.summary;
 
     return SafeArea(
@@ -31,7 +32,18 @@ class DashboardScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
                 sliver: SliverList.list(
                   children: [
-                    _Header(name: settings.displayName),
+                    if (finance.error != null)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.error_outline),
+                          title: Text(finance.error!),
+                          trailing: TextButton(
+                            onPressed: finance.load,
+                            child: const Text('Retry'),
+                          ),
+                        ),
+                      ),
+                    _Header(name: account.displayName),
                     const SizedBox(height: 22),
                     _BalanceCard(
                       balance: summary.balance,
@@ -225,14 +237,21 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Text(
-            name.isEmpty ? 'J' : name[0].toUpperCase(),
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-              fontWeight: FontWeight.w900,
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(colors: [AppTheme.seed, AppTheme.mint]),
+          ),
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            child: Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ),
@@ -256,67 +275,102 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF6C63FF), Color(0xFF4649B9)],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF5B5FEF).withValues(alpha: .28),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF25224B), Color(0xFF5951D8), Color(0xFF278F91)],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Text(
-                'CURRENT BALANCE',
-                style: TextStyle(
-                  color: Colors.white70,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.seed.withValues(alpha: .26),
+              blurRadius: 30,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -58,
+              right: -30,
+              child: Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .10),
+                    width: 1.2,
+                  ),
                 ),
               ),
-              Spacer(),
-              Icon(Icons.auto_awesome_rounded, color: Colors.white70),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            formatMoney(balance, symbol: currency),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
             ),
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              _BalanceItem(
-                label: 'Income',
-                value: formatCompactMoney(income, symbol: currency),
-                icon: Icons.arrow_downward_rounded,
+            Positioned(
+              top: -24,
+              right: 20,
+              child: Container(
+                width: 98,
+                height: 98,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .06),
+                  shape: BoxShape.circle,
+                ),
               ),
-              const SizedBox(width: 28),
-              _BalanceItem(
-                label: 'Expenses',
-                value: formatCompactMoney(expenses, symbol: currency),
-                icon: Icons.arrow_upward_rounded,
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Text(
+                        'TOTAL BALANCE',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Spacer(),
+                      Icon(Icons.auto_awesome_rounded, color: Colors.white70),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    formatMoney(balance, symbol: currency),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      _BalanceItem(
+                        label: 'Income',
+                        value: formatCompactMoney(income, symbol: currency),
+                        icon: Icons.arrow_downward_rounded,
+                      ),
+                      const SizedBox(width: 28),
+                      _BalanceItem(
+                        label: 'Expenses',
+                        value: formatCompactMoney(expenses, symbol: currency),
+                        icon: Icons.arrow_upward_rounded,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -392,7 +446,29 @@ class _ChartsCard extends StatelessWidget {
     }
     final entries = categoryTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final total = entries.fold<double>(0, (sum, item) => sum + item.value);
+    final visibleEntries = entries.length <= 5
+        ? entries
+        : [
+            ...entries.take(4),
+            MapEntry(
+              'Other',
+              entries.skip(4).fold<double>(0, (sum, item) => sum + item.value),
+            ),
+          ];
+    final total = visibleEntries.fold<double>(
+      0,
+      (sum, item) => sum + item.value,
+    );
+    final now = DateTime.now();
+    final firstDay = math.max(1, now.day - 6);
+    final recentDays = List.generate(
+      now.day - firstDay + 1,
+      (index) => firstDay + index,
+    );
+    final recentMaximum = recentDays.fold<double>(
+      0,
+      (maximum, day) => math.max(maximum, dailyTotals[day] ?? 0),
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -408,7 +484,7 @@ class _ChartsCard extends StatelessWidget {
                       PieChartData(
                         centerSpaceRadius: 42,
                         sectionsSpace: 3,
-                        sections: entries
+                        sections: visibleEntries
                             .map(
                               (item) => PieChartSectionData(
                                 value: item.value,
@@ -425,8 +501,7 @@ class _ChartsCard extends StatelessWidget {
                   Expanded(
                     child: ListView(
                       physics: const NeverScrollableScrollPhysics(),
-                      children: entries
-                          .take(5)
+                      children: visibleEntries
                           .map(
                             (item) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 5),
@@ -469,6 +544,9 @@ class _ChartsCard extends StatelessWidget {
               height: 210,
               child: BarChart(
                 BarChartData(
+                  minY: 0,
+                  maxY: math.max(1, recentMaximum * 1.2),
+                  alignment: BarChartAlignment.spaceAround,
                   borderData: FlBorderData(show: false),
                   gridData: FlGridData(
                     drawVerticalLine: false,
@@ -500,8 +578,7 @@ class _ChartsCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  barGroups: List.generate(7, (index) {
-                    final day = math.max(1, DateTime.now().day - 6 + index);
+                  barGroups: recentDays.map((day) {
                     return BarChartGroupData(
                       x: day,
                       barRods: [
@@ -517,7 +594,7 @@ class _ChartsCard extends StatelessWidget {
                         ),
                       ],
                     );
-                  }),
+                  }).toList(),
                 ),
               ),
             );
@@ -537,7 +614,7 @@ class _ChartsCard extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Daily spend • ${DateFormat.MMM().format(DateTime.now())}',
+                    'Daily spend · last ${recentDays.length} days of ${DateFormat.MMM().format(now)}',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),

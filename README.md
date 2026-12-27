@@ -1,8 +1,8 @@
-# AI Expense Tracker
+# Expense Tracker
 
-A local-first Flutter fintech application for tracking income and expenses,
-planning budgets, analyzing spending, calculating EMIs, and receiving optional
-AI-powered financial guidance.
+A Flutter finance app backed by Supabase. It includes email and password
+accounts, expense and income tracking, savings goals, loans, daily budgets,
+monthly savings, charts, and live updates across signed-in sessions.
 
 ## Run
 
@@ -11,8 +11,24 @@ flutter pub get
 flutter run
 ```
 
-The app works without an API key using deterministic offline estimates. Enable
-OpenAI recommendations with compile-time environment values:
+The app uses the project's Supabase URL and publishable key by default. Both
+are public client configuration, not database credentials. Override them with
+`--dart-define=SUPABASE_URL=...` and
+`--dart-define=SUPABASE_PUBLISHABLE_KEY=...` when needed.
+
+Supabase Auth stores account credentials in its managed `auth.users` table.
+The public `profiles` table stores the display name and is linked to the Auth
+user ID. Passwords are never stored in the app's profile table.
+
+The database schema is tracked in `supabase/migrations/`. The first migration
+creates finance tables; the second creates profiles and enables Realtime for
+finance and profile changes. The second migration needs approval before it is
+applied to the hosted project.
+
+## Optional AI recommendations
+
+The app works without an OpenAI API key. Configure AI recommendations with
+compile-time values:
 
 ```bash
 flutter run \
@@ -20,18 +36,6 @@ flutter run \
   --dart-define=OPENAI_MODEL=gpt-5.5
 ```
 
-Never commit API keys. A direct mobile API call is included for the requested
-local-only prototype. Before public distribution, route AI calls through a
-small authenticated backend or Firebase Function so end users cannot extract
-the provider key from the app binary.
-
-## Architecture
-
-- `models/`: immutable domain data
-- `database/`: SQLite schema and indexes
-- `repositories/`: storage abstraction and SQLite implementation
-- `providers/`: Riverpod application controllers
-- `services/`: OpenAI, settings, exports, and EMI logic
-- `screens/` and `widgets/`: Material 3 responsive presentation
-
-The repository interface is the boundary for a future Firebase implementation.
+Never commit API keys. Before public distribution, route AI calls through an
+authenticated backend so end users cannot extract the provider key from the
+app binary.

@@ -1,14 +1,14 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
 import 'package:expense_tracker/models/financial_transaction.dart';
 import 'package:expense_tracker/utils/formatters.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 class ExportService {
-  Future<File> createCsv(List<FinancialTransaction> transactions) async {
+  Future<XFile> createCsv(List<FinancialTransaction> transactions) async {
     final rows = <List<dynamic>>[
       ['Date', 'Type', 'Category', 'Description', 'Payment method', 'Amount'],
       ...transactions.map(
@@ -22,12 +22,14 @@ class ExportService {
         ],
       ),
     ];
-    final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/ai-expense-report.csv');
-    return file.writeAsString(const ListToCsvConverter().convert(rows));
+    return XFile.fromData(
+      Uint8List.fromList(utf8.encode(const ListToCsvConverter().convert(rows))),
+      mimeType: 'text/csv',
+      name: 'ai-expense-report.csv',
+    );
   }
 
-  Future<File> createPdf(
+  Future<XFile> createPdf(
     List<FinancialTransaction> transactions,
     String currency,
   ) async {
@@ -66,13 +68,16 @@ class ExportService {
         ],
       ),
     );
-    final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/ai-expense-report.pdf');
-    await file.writeAsBytes(await document.save());
-    return file;
+    return XFile.fromData(
+      await document.save(),
+      mimeType: 'application/pdf',
+      name: 'ai-expense-report.pdf',
+    );
   }
 
-  Future<void> shareFile(File file) async {
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+  Future<void> shareFile(XFile file) async {
+    await SharePlus.instance.share(
+      ShareParams(files: [file], fileNameOverrides: [file.name]),
+    );
   }
 }

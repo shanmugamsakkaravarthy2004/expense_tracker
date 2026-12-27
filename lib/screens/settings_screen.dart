@@ -1,6 +1,7 @@
 import 'package:expense_tracker/providers/app_providers.dart';
 import 'package:expense_tracker/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -10,6 +11,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
+    final account = ref.watch(accountControllerProvider);
     final ai = ref.watch(openAiServiceProvider);
     return SafeArea(
       bottom: false,
@@ -32,9 +34,9 @@ class SettingsScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.person_rounded),
                     title: const Text('Display name'),
-                    subtitle: Text(settings.displayName),
+                    subtitle: Text(account.displayName),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _editName(context, ref, settings.displayName),
+                    onTap: () => _editName(context, account),
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -86,21 +88,38 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_rounded),
+                title: Text(
+                  account.email.isEmpty ? 'Signed in' : account.email,
+                ),
+                subtitle: const Text(
+                  'Your profile and finance data sync through Supabase',
+                ),
+                trailing: TextButton(
+                  onPressed: account.signOut,
+                  child: const Text('Sign out'),
+                ),
+              ),
+            ),
             const SizedBox(height: 26),
             const SectionTitle(title: 'Privacy & reminders'),
             const SizedBox(height: 10),
             Card(
               child: Column(
                 children: [
-                  SwitchListTile(
-                    secondary: const Icon(Icons.fingerprint_rounded),
-                    title: const Text('Biometric lock'),
-                    subtitle: const Text('Protect app access on this device'),
-                    value: settings.biometricEnabled,
-                    onChanged: (value) =>
-                        _toggleBiometrics(context, settings, value),
-                  ),
-                  const Divider(height: 1),
+                  if (!kIsWeb)
+                    SwitchListTile(
+                      secondary: const Icon(Icons.fingerprint_rounded),
+                      title: const Text('Biometric lock'),
+                      subtitle: const Text('Protect app access on this device'),
+                      value: settings.biometricEnabled,
+                      onChanged: (value) =>
+                          _toggleBiometrics(context, settings, value),
+                    ),
+                  if (!kIsWeb) const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.notifications_active_rounded),
                     title: const Text('Expense reminders'),
@@ -139,26 +158,23 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(Icons.shield_outlined),
-                    title: Text('Local-first storage'),
-                    subtitle: Text(
-                      'Transactions stay in SQLite on this device. Only data '
-                      'used for an AI request is sent to OpenAI.',
+                  ListTile(
+                    leading: const Icon(Icons.shield_outlined),
+                    title: const Text('Supabase cloud sync'),
+                    subtitle: const Text(
+                      'Finance records are stored in your account and protected by row level security.',
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.backup_rounded),
-                    title: const Text('Backup & restore'),
-                    subtitle: const Text('Architecture ready for cloud sync'),
-                    trailing: const Chip(label: Text('Coming soon')),
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Cloud backup can be connected through the repository layer.',
-                        ),
-                      ),
+                    leading: const Icon(Icons.sync_rounded),
+                    title: const Text('Live sync'),
+                    subtitle: const Text(
+                      'Changes from your other signed-in sessions update automatically.',
+                    ),
+                    trailing: const Icon(
+                      Icons.bolt_rounded,
+                      color: Color(0xFF23B5D3),
                     ),
                   ),
                 ],
@@ -185,10 +201,9 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _editName(
     BuildContext context,
-    WidgetRef ref,
-    String current,
+    AccountController account,
   ) async {
-    final controller = TextEditingController(text: current);
+    final controller = TextEditingController(text: account.displayName);
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -211,7 +226,15 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (value != null) {
-      await ref.read(settingsControllerProvider).updateName(value);
+      try {
+        await account.saveDisplayName(value);
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not update your profile: $error')),
+          );
+        }
+      }
     }
   }
 

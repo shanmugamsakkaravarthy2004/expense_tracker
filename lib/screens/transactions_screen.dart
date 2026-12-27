@@ -155,14 +155,22 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   }
 
   Future<void> _export(bool pdf) async {
-    final finance = ref.read(financeControllerProvider);
-    final service = ref.read(exportServiceProvider);
-    final file = pdf
-        ? await service.createPdf(
-            finance.transactions,
-            ref.read(settingsControllerProvider).currency,
-          )
-        : await service.createCsv(finance.transactions);
-    await service.shareFile(file);
+    try {
+      final finance = ref.read(financeControllerProvider);
+      final service = ref.read(exportServiceProvider);
+      final file = pdf
+          ? await service.createPdf(
+              finance.transactions,
+              ref.read(settingsControllerProvider).currency,
+            )
+          : await service.createCsv(finance.transactions);
+      await service.shareFile(file);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Export failed: $error')));
+      }
+    }
   }
 }
