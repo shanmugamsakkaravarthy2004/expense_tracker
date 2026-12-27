@@ -10,5 +10,7 @@ fi
 
 export PATH="$FLUTTER_DIR/bin:$PATH"
 flutter config --enable-web
-flutter pub get --enforce-lockfile
+# Allow Pub to resolve the SDK's compatible transitive packages. The Flutter
+# stable SDK on Vercel may be newer than the one that generated pubspec.lock.
+flutter pub get
 flutter build web --release
