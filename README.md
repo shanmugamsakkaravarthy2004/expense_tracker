@@ -20,6 +20,13 @@ Supabase Auth stores account credentials in its managed `auth.users` table.
 The public `profiles` table stores the display name and is linked to the Auth
 user ID. Passwords are never stored in the app's profile table.
 
+For web sign-up, confirmation links redirect back to the current web origin.
+In Supabase Dashboard, open **Authentication → URL Configuration**, set the
+Site URL to the production app URL, and add that URL to Redirect URLs. For the
+current Vercel domain, add
+`https://expensetracker-peach-two.vercel.app/**`. This prevents confirmation
+links from falling back to a local development address.
+
 The database schema is tracked in `supabase/migrations/`. The first migration
 creates finance tables; the second creates profiles and enables Realtime for
 finance and profile changes. The second migration needs approval before it is

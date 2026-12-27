@@ -31,6 +31,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _create = false;
+  bool _resendingConfirmation = false;
   String? _message;
   bool _messageIsError = false;
 
@@ -190,6 +191,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               ),
                             ),
                           ),
+                          if (!_create)
+                            Center(
+                              child: TextButton(
+                                onPressed: _resendingConfirmation
+                                    ? null
+                                    : _resendConfirmation,
+                                child: Text(
+                                  _resendingConfirmation
+                                      ? 'Sending confirmation email…'
+                                      : 'Resend confirmation email',
+                                ),
+                              ),
+                            ),
                           const SizedBox(height: 2),
                           const Center(
                             child: Text(
@@ -248,6 +262,49 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           _messageIsError = true;
         });
       }
+    }
+  }
+
+  Future<void> _resendConfirmation() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() {
+        _message = 'Enter your email address first.';
+        _messageIsError = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _resendingConfirmation = true;
+      _message = null;
+    });
+    try {
+      await ref.read(accountControllerProvider).resendSignupConfirmation(email);
+      if (mounted) {
+        setState(() {
+          _message =
+              'A fresh confirmation email was sent. Open its newest link.';
+          _messageIsError = false;
+        });
+      }
+    } on AuthException catch (error) {
+      if (mounted) {
+        setState(() {
+          _message = error.message;
+          _messageIsError = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _message =
+              'Could not resend the email. Check your connection and try again.';
+          _messageIsError = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _resendingConfirmation = false);
     }
   }
 }

@@ -7,6 +7,7 @@ import 'package:expense_tracker/repositories/supabase_finance_repository.dart';
 import 'package:expense_tracker/services/export_service.dart';
 import 'package:expense_tracker/services/openai_service.dart';
 import 'package:expense_tracker/services/settings_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -124,6 +125,7 @@ class AccountController extends ChangeNotifier {
       final response = await _client.auth.signUp(
         email: email.trim(),
         password: password,
+        emailRedirectTo: _emailRedirectTo,
         data: {'full_name': name.trim()},
       );
       if (response.session == null) return false;
@@ -134,6 +136,16 @@ class AccountController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> resendSignupConfirmation(String email) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: _emailRedirectTo,
+    );
+  }
+
+  String? get _emailRedirectTo => kIsWeb ? Uri.base.origin : null;
 
   Future<void> signIn({required String email, required String password}) async {
     loading = true;
